@@ -35,7 +35,25 @@ h1, p { margin: 0; }
 #search-status { color: var(--muted); font-size: .88rem; }
 .set-edit { display: grid; gap: 8px; border-bottom: 1px solid var(--line); }
 .set-picker-row { display: flex; gap: 8px; }
-#set-picker { flex: 1; min-width: 0; }
+.select-field { position: relative; min-width: 0; }
+.set-picker-row .select-field { flex: 1; }
+.select-field select { appearance: none; width: 100%; padding-inline-end: 36px; }
+.select-field::after {
+  content: "";
+  position: absolute;
+  inset-inline-end: 15px;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-75%) rotate(45deg);
+  pointer-events: none;
+}
+@media (forced-colors: active) {
+  .select-field select { appearance: auto; padding-inline-end: 11px; }
+  .select-field::after { display: none; }
+}
 .set-summary, .dialog-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 #set-name-dialog { width: min(400px, calc(100% - 32px)); padding: 20px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); color: inherit; }
 #set-name-dialog::backdrop { background: rgb(0 0 0 / .65); }

@@ -27,10 +27,12 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
           <p id="breadcrumbs" aria-label="Current folder"></p>
           <div class="library-search" role="search" aria-label="Songs">
             <input id="recording-search" type="search" aria-label="Search songs" placeholder="Search songs" aria-controls="library" />
-            <select id="search-scope" aria-label="Search scope">
-              <option value="folder">This folder</option>
-              <option value="all">All songs</option>
-            </select>
+            <div class="select-field">
+              <select id="search-scope" aria-label="Search scope">
+                <option value="folder">This folder</option>
+                <option value="all">All songs</option>
+              </select>
+            </div>
             <button id="clear-search" type="button" aria-label="Clear search" hidden><span class="button-icon" aria-hidden="true">×</span>Clear</button>
           </div>
           <p id="relink-note" hidden></p>
@@ -41,7 +43,9 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
       <section class="panel" id="setlists-panel" role="tabpanel" aria-labelledby="setlists-tab" tabindex="0" hidden>
         <div class="set-edit">
           <div class="set-picker-row">
-            <select id="set-picker" aria-label="Setlist"></select>
+            <div class="select-field">
+              <select id="set-picker" aria-label="Setlist"></select>
+            </div>
             <button id="create-set" type="button" aria-label="New setlist" title="New setlist" aria-haspopup="dialog"><span class="button-icon" aria-hidden="true">+</span></button>
             <button id="toggle-set-edit" type="button" aria-label="Edit setlist" title="Edit setlist" hidden><span class="button-icon" aria-hidden="true">✎</span></button>
           </div>

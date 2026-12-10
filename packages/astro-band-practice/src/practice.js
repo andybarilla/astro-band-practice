@@ -85,13 +85,15 @@ function applySnapshot(snapshot) {
   if (!selected()) selectedId = library.setlists[0]?.id;
 }
 
-async function update(action, success = '') {
+async function update(action, success = '', renderAfter = render) {
   if (busy) return;
   busy = true;
   $('refresh').disabled = true;
-  status.textContent = '';
+  if (renderAfter === render) status.textContent = '';
+  let saved = false;
   try {
     await action();
+    saved = true;
     status.textContent = library.available ? success : 'Music folder unavailable. Saved catalog and setlists are intact.';
   } catch (error) {
     status.textContent = error.message;
@@ -105,7 +107,8 @@ async function update(action, success = '') {
   } finally {
     busy = false;
     $('refresh').disabled = false;
-    render();
+    if (saved) renderAfter();
+    else render();
   }
 }
 
@@ -113,7 +116,7 @@ function selected() {
   return library.setlists.find(list => list.id === selectedId);
 }
 
-function save(setlist, afterSave) {
+function save(setlist, afterSave, renderAfter) {
   return update(async () => {
     const saved = await request({ action: 'save', setlist });
     const index = library.setlists.findIndex(list => list.id === saved.id);
@@ -121,7 +124,7 @@ function save(setlist, afterSave) {
     else library.setlists[index] = saved;
     selectedId = saved.id;
     afterSave?.();
-  }, 'Setlist saved.');
+  }, 'Setlist saved.', renderAfter);
 }
 
 function button(text, action, { label, icon, disabled = false } = {}) {
@@ -265,6 +268,44 @@ function browse(path) {
   renderLibrary();
 }
 
+function updateEntryPosition(row, index, count) {
+  row.firstElementChild.textContent = (index + 1) + '.';
+  const [up, down, remove] = row.lastElementChild.children;
+  const slot = 'slot ' + (index + 1);
+  up.disabled = index === 0;
+  down.disabled = index === count - 1;
+  for (const [control, label] of [[up, 'Move ' + slot + ' up'], [down, 'Move ' + slot + ' down'], [remove, 'Remove ' + slot]]) {
+    control.setAttribute('aria-label', label);
+    if (control.title) control.title = label;
+  }
+  row.querySelector('.relink-entry')?.setAttribute('aria-label', 'Relink ' + slot);
+}
+
+function moveEntry(row, offset, control) {
+  const setlist = selected();
+  const list = $('entries');
+  const rows = Array.from(list.children);
+  const index = rows.indexOf(row);
+  const target = index + offset;
+  if (index < 0 || target < 0 || target >= rows.length) return;
+  const entries = [...setlist.entries];
+  [entries[index], entries[target]] = [entries[target], entries[index]];
+  save({ ...setlist, entries }, undefined, () => {
+    if (!editingSetlist || !row.isConnected || !rows[target].isConnected) {
+      render();
+      return;
+    }
+    const restoreFocus = document.activeElement === control;
+    list.insertBefore(row, offset < 0 ? rows[target] : rows[target].nextSibling);
+    updateEntryPosition(row, target, entries.length);
+    updateEntryPosition(rows[target], index, entries.length);
+    if (restoreFocus) {
+      const [up, down] = row.lastElementChild.children;
+      (control.disabled ? (offset < 0 ? down : up) : control).focus({ preventScroll: true });
+    }
+  });
+}
+
 function renderSets() {
   const setlist = selected();
   const picker = $('set-picker');
@@ -332,27 +373,27 @@ function renderSets() {
       return;
     }
     if (!track.present) {
-      row.append(button('Relink', () => {
+      const relink = button('Relink', () => {
         relinkId = entry.id;
         render();
         selectTab(songsTab);
         recordingSearch.focus();
-      }, { icon: '↔', label: 'Relink ' + label }));
-    }
-    function move(offset) {
-      const entries = [...setlist.entries];
-      [entries[index], entries[index + offset]] = [entries[index + offset], entries[index]];
-      save({ ...setlist, entries });
+      }, { icon: '↔', label: 'Relink ' + label });
+      relink.classList.add('relink-entry');
+      row.append(relink);
     }
     const actions = document.createElement('div');
     actions.className = 'set-entry-actions';
     actions.append(
-      button('↑', () => move(-1), { label: 'Move ' + label + ' up', disabled: index === 0 }),
-      button('↓', () => move(1), { label: 'Move ' + label + ' down', disabled: index === setlist.entries.length - 1 }),
-      button('', () => save({ ...setlist, entries: setlist.entries.filter(slot => slot.id !== entry.id) }),
-        { icon: '×', label: 'Remove ' + label }),
+      button('↑', event => moveEntry(row, -1, event.currentTarget)),
+      button('↓', event => moveEntry(row, 1, event.currentTarget)),
+      button('', () => {
+        const currentSetlist = selected();
+        save({ ...currentSetlist, entries: currentSetlist.entries.filter(slot => slot.id !== entry.id) });
+      }, { icon: '×', label: 'Remove ' + label }),
     );
     row.append(actions);
+    updateEntryPosition(row, index, setlist.entries.length);
     list.append(row);
   });
 }
