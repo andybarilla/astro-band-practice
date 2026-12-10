@@ -175,7 +175,7 @@ function renderLibrary() {
   for (const name of [...folders].sort((left, right) => left.localeCompare(right))) {
     const row = document.createElement('li');
     row.className = 'folder';
-    row.append(button(name + ' /', () => browse(folder + name + '/')));
+    row.append(button(name, () => browse(folder + name + '/')));
     list.append(row);
   }
   for (const track of files) {
