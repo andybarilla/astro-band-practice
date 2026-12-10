@@ -13,30 +13,33 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 <body>
   <main data-base={base + '/practice'}>
     <header class="masthead">
-      <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><h1>Band Practice</h1></div>
-      <button id="refresh" type="button"><span class="button-icon" aria-hidden="true">↻</span>Refresh library</button>
+      <h1 aria-label="Band Practice"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span></h1>
+      <div class="tabs" role="tablist" aria-label="Band Practice views">
+        <button id="songs-tab" type="button" role="tab" aria-controls="songs-panel" aria-selected="true">Songs</button>
+        <button id="setlists-tab" type="button" role="tab" aria-controls="setlists-panel" aria-selected="false" tabindex="-1">Setlists</button>
+      </div>
+      <button id="refresh" type="button" aria-label="Refresh library" title="Refresh library"><span class="button-icon" aria-hidden="true">↻</span></button>
     </header>
     <p id="status" role="status"></p>
     <div class="workspace">
-      <section class="panel" aria-labelledby="library-title">
+      <section class="panel" id="songs-panel" role="tabpanel" aria-labelledby="songs-tab" tabindex="0">
         <div class="panel-head">
-          <h2 id="library-title">Recordings</h2>
           <p id="breadcrumbs" aria-label="Current folder"></p>
-          <div class="library-search" role="search" aria-label="Recordings">
-            <input id="recording-search" type="search" aria-label="Search recordings" placeholder="Search recordings" aria-controls="library" />
+          <div class="library-search" role="search" aria-label="Songs">
+            <input id="recording-search" type="search" aria-label="Search songs" placeholder="Search songs" aria-controls="library" />
             <select id="search-scope" aria-label="Search scope">
               <option value="folder">This folder</option>
-              <option value="all">All recordings</option>
+              <option value="all">All songs</option>
             </select>
             <button id="clear-search" type="button" aria-label="Clear search" hidden><span class="button-icon" aria-hidden="true">×</span>Clear</button>
           </div>
+          <p id="relink-note" hidden></p>
           <p id="search-status" role="status" hidden></p>
         </div>
         <ul id="library" class="rows"></ul>
       </section>
-      <section class="panel" aria-labelledby="sets-title">
+      <section class="panel" id="setlists-panel" role="tabpanel" aria-labelledby="setlists-tab" tabindex="0" hidden>
         <div class="panel-head">
-          <h2 id="sets-title">Setlists</h2>
           <form id="create-set">
             <input name="name" aria-label="New setlist name" placeholder="New setlist name" maxlength="100" required />
             <button aria-label="Create setlist" title="Create setlist"><span class="button-icon" aria-hidden="true">+</span></button>
@@ -50,7 +53,6 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
             <button aria-label="Rename" title="Rename"><span class="button-icon" aria-hidden="true">✎</span></button>
           </form>
           <p id="set-duration"></p>
-          <p id="relink-note" hidden></p>
         </div>
         <ul id="entries" class="rows"></ul>
       </section>

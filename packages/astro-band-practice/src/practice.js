@@ -8,6 +8,8 @@ const recordingSearch = $('recording-search');
 const searchScope = $('search-scope');
 const clearSearch = $('clear-search');
 const searchStatus = $('search-status');
+const songsTab = $('songs-tab');
+const tabs = [songsTab, $('setlists-tab')];
 let library = { tracks: [], setlists: [], available: true };
 let tracks = new Map();
 let folder = '';
@@ -22,6 +24,39 @@ let a = null;
 let b = null;
 let frame = 0;
 let playbackRequest = 0;
+
+function selectTab(activeTab) {
+  for (const tab of tabs) {
+    const selected = tab === activeTab;
+    tab.setAttribute('aria-selected', String(selected));
+    tab.tabIndex = selected ? 0 : -1;
+    $(tab.getAttribute('aria-controls')).hidden = !selected;
+  }
+}
+
+for (const [index, tab] of tabs.entries()) {
+  tab.addEventListener('click', () => selectTab(tab));
+  tab.addEventListener('keydown', event => {
+    let nextTab;
+    switch (event.key) {
+      case 'ArrowLeft':
+      case 'ArrowRight':
+        nextTab = tabs[1 - index];
+        break;
+      case 'Home':
+        nextTab = tabs[0];
+        break;
+      case 'End':
+        nextTab = tabs[tabs.length - 1];
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    selectTab(nextTab);
+    nextTab.focus();
+  });
+}
 
 function clock(seconds) {
   if (!Number.isFinite(seconds)) return '—';
@@ -174,9 +209,9 @@ function renderLibrary() {
   clearSearch.hidden = !recordingSearch.value;
   searchStatus.hidden = !query;
   if (query) {
-    const noMatches = searchAll ? 'No matching recordings.' : 'No matching recordings in this folder.';
+    const noMatches = searchAll ? 'No matching songs.' : 'No matching songs in this folder.';
     searchStatus.textContent = files.length
-      ? files.length + (files.length === 1 ? ' matching recording' : ' matching recordings')
+      ? files.length + (files.length === 1 ? ' matching song' : ' matching songs')
       : noMatches;
   }
   list.replaceChildren();
@@ -210,14 +245,14 @@ function renderLibrary() {
   }
   if (query && !searchAll && !files.length) {
     const row = document.createElement('li');
-    row.append(button('Search all recordings', () => {
+    row.append(button('Search all songs', () => {
       searchScope.value = 'all';
       renderLibrary();
       recordingSearch.focus();
     }));
     list.append(row);
   }
-  if (!query && !folders.size && !files.length) list.append(empty('No recordings in this folder.'));
+  if (!query && !folders.size && !files.length) list.append(empty('No songs in this folder.'));
 }
 
 function browse(path) {
@@ -232,6 +267,8 @@ function renderSets() {
   edit.hidden = !setlist;
   const list = $('entries');
   list.replaceChildren();
+  const note = $('relink-note');
+  note.hidden = true;
   if (!setlist) {
     list.append(empty('Create a setlist to add recordings.'));
     return;
@@ -251,13 +288,16 @@ function renderSets() {
   const qualifier = unknownDurations === 1 ? ' (1 unknown duration)'
     : unknownDurations > 1 ? ` (${unknownDurations} unknown durations)` : '';
   $('set-duration').textContent = `Total time: ${total}${qualifier}`;
-  const note = $('relink-note');
   const missingSlot = setlist.entries.find(entry => entry.id === relinkId && !tracks.get(entry.trackId).present);
   relinkId = missingSlot?.id;
   note.hidden = !missingSlot;
   if (missingSlot) {
-    note.replaceChildren('Choose a replacement for ' + tracks.get(missingSlot.trackId).title + ' in Recordings. ',
-      button('Cancel', () => { relinkId = null; render(); }, { icon: '×' }));
+    note.replaceChildren('Choose a replacement for ' + tracks.get(missingSlot.trackId).title + ' in Songs. ',
+      button('Cancel', () => {
+        relinkId = null;
+        render();
+        recordingSearch.focus();
+      }, { icon: '×' }));
   }
   if (!setlist.entries.length) list.append(empty('Add recordings from the library.'));
   setlist.entries.forEach((entry, index) => {
@@ -278,7 +318,8 @@ function renderSets() {
       row.append(button('Relink', () => {
         relinkId = entry.id;
         render();
-        if (matchMedia('(max-width: 820px)').matches) $('library-title').scrollIntoView();
+        selectTab(songsTab);
+        recordingSearch.focus();
       }, { icon: '↔', label: 'Relink ' + label }));
     }
     function move(offset) {
