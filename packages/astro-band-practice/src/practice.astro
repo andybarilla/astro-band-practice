@@ -39,25 +39,33 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
         <ul id="library" class="rows"></ul>
       </section>
       <section class="panel" id="setlists-panel" role="tabpanel" aria-labelledby="setlists-tab" tabindex="0" hidden>
-        <div class="panel-head">
-          <form id="create-set">
-            <input name="name" aria-label="New setlist name" placeholder="New setlist name" maxlength="100" required />
-            <button aria-label="Create setlist" title="Create setlist"><span class="button-icon" aria-hidden="true">+</span></button>
-          </form>
-        </div>
-        <div class="set-edit" hidden>
-          <label for="set-picker">Shared setlist</label>
-          <select id="set-picker"></select>
-          <form id="rename-set">
-            <input name="name" aria-label="Setlist name" maxlength="100" required />
-            <button aria-label="Rename" title="Rename"><span class="button-icon" aria-hidden="true">✎</span></button>
-          </form>
-          <p id="set-duration"></p>
+        <div class="set-edit">
+          <div class="set-picker-row">
+            <select id="set-picker" aria-label="Setlist"></select>
+            <button id="create-set" type="button" aria-label="New setlist" title="New setlist" aria-haspopup="dialog"><span class="button-icon" aria-hidden="true">+</span></button>
+            <button id="toggle-set-edit" type="button" aria-label="Edit setlist" title="Edit setlist" hidden><span class="button-icon" aria-hidden="true">✎</span></button>
+          </div>
+          <div class="set-summary" id="set-summary" hidden>
+            <p id="set-duration"></p>
+            <button id="rename-set" type="button" aria-haspopup="dialog" hidden>Rename</button>
+          </div>
         </div>
         <ul id="entries" class="rows"></ul>
       </section>
     </div>
   </main>
+  <dialog id="set-name-dialog" aria-labelledby="set-name-title">
+    <h2 id="set-name-title">New setlist</h2>
+    <form id="set-name-form">
+      <label for="set-name-input">Setlist name</label>
+      <input id="set-name-input" name="name" maxlength="100" required autofocus />
+      <p id="set-name-error" role="alert"></p>
+      <div class="dialog-actions">
+        <button id="cancel-set-name" type="button">Cancel</button>
+        <button id="save-set-name" type="submit" class="primary">Create</button>
+      </div>
+    </form>
+  </dialog>
   <aside class="player" aria-label="Playback">
     <div class="player-inner">
       <div class="now">

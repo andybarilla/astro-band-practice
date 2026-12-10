@@ -10,10 +10,14 @@ const clearSearch = $('clear-search');
 const searchStatus = $('search-status');
 const songsTab = $('songs-tab');
 const tabs = [songsTab, $('setlists-tab')];
+const setNameDialog = $('set-name-dialog');
+const setNameForm = $('set-name-form');
+const saveSetName = $('save-set-name');
 let library = { tracks: [], setlists: [], available: true };
 let tracks = new Map();
 let folder = '';
 let selectedId;
+let editingSetlist = false;
 let relinkId;
 let busy = false;
 let current;
@@ -263,8 +267,14 @@ function browse(path) {
 
 function renderSets() {
   const setlist = selected();
-  const edit = document.querySelector('.set-edit');
-  edit.hidden = !setlist;
+  const picker = $('set-picker');
+  picker.disabled = !setlist;
+  picker.replaceChildren(...(setlist
+    ? library.setlists.map(item => new Option(item.name, item.id))
+    : [new Option('No setlists')]));
+  const editToggle = $('toggle-set-edit');
+  editToggle.hidden = !setlist;
+  $('set-summary').hidden = !setlist;
   const list = $('entries');
   list.replaceChildren();
   const note = $('relink-note');
@@ -273,10 +283,12 @@ function renderSets() {
     list.append(empty('Create a setlist to add recordings.'));
     return;
   }
-  const picker = $('set-picker');
-  picker.replaceChildren(...library.setlists.map(item => new Option(item.name, item.id)));
   picker.value = setlist.id;
-  $('rename-set').elements.name.value = setlist.name;
+  editToggle.firstElementChild.textContent = editingSetlist ? '✓' : '✎';
+  editToggle.title = editingSetlist ? 'Done editing' : 'Edit setlist';
+  editToggle.setAttribute('aria-label', editToggle.title);
+  editToggle.classList.toggle('primary', editingSetlist);
+  $('rename-set').hidden = !editingSetlist;
   let totalSeconds = 0;
   let unknownDurations = 0;
   for (const entry of setlist.entries) {
@@ -308,13 +320,18 @@ function renderSets() {
     const number = document.createElement('span');
     number.textContent = (index + 1) + '.';
     row.prepend(number);
-    if (track.present) {
-      row.append(button('', () => {
-        queue = setlist;
-        position = index;
-        playSlot();
-      }, { icon: '▶︎', label: 'Play from ' + label }));
-    } else {
+    if (!editingSetlist) {
+      if (track.present) {
+        row.append(button('', () => {
+          queue = setlist;
+          position = index;
+          playSlot();
+        }, { icon: '▶︎', label: 'Play from ' + label }));
+      }
+      list.append(row);
+      return;
+    }
+    if (!track.present) {
       row.append(button('Relink', () => {
         relinkId = entry.id;
         render();
@@ -327,12 +344,15 @@ function renderSets() {
       [entries[index], entries[index + offset]] = [entries[index + offset], entries[index]];
       save({ ...setlist, entries });
     }
-    row.append(
+    const actions = document.createElement('div');
+    actions.className = 'set-entry-actions';
+    actions.append(
       button('↑', () => move(-1), { label: 'Move ' + label + ' up', disabled: index === 0 }),
       button('↓', () => move(1), { label: 'Move ' + label + ' down', disabled: index === setlist.entries.length - 1 }),
       button('', () => save({ ...setlist, entries: setlist.entries.filter(slot => slot.id !== entry.id) }),
         { icon: '×', label: 'Remove ' + label }),
     );
+    row.append(actions);
     list.append(row);
   });
 }
@@ -487,19 +507,56 @@ clearSearch.addEventListener('click', () => {
   renderLibrary();
   recordingSearch.focus();
 });
+$('toggle-set-edit').addEventListener('click', () => {
+  editingSetlist = !editingSetlist;
+  if (!editingSetlist) relinkId = null;
+  render();
+});
 $('set-picker').addEventListener('change', event => {
   selectedId = event.target.value;
+  editingSetlist = false;
   relinkId = null;
   render();
 });
-$('create-set').addEventListener('submit', event => {
-  event.preventDefault();
-  const input = event.currentTarget.elements.name;
-  save({ name: input.value, entries: [] }, () => { input.value = ''; });
+function openSetNameDialog(setlist) {
+  setNameForm.dataset.setlistId = setlist?.id ?? '';
+  $('set-name-title').textContent = setlist ? 'Rename setlist' : 'New setlist';
+  saveSetName.textContent = setlist ? 'Save' : 'Create';
+  $('set-name-error').textContent = '';
+  const input = setNameForm.elements.name;
+  input.value = setlist?.name ?? '';
+  setNameDialog.showModal();
+  input.select();
+}
+
+$('create-set').addEventListener('click', () => openSetNameDialog());
+$('rename-set').addEventListener('click', () => openSetNameDialog(selected()));
+$('cancel-set-name').addEventListener('click', () => setNameDialog.close());
+setNameDialog.addEventListener('cancel', event => {
+  if (saveSetName.disabled) event.preventDefault();
 });
-$('rename-set').addEventListener('submit', event => {
+setNameForm.addEventListener('submit', async event => {
   event.preventDefault();
-  save({ ...selected(), name: event.currentTarget.elements.name.value });
+  if (busy) return;
+  const id = setNameForm.dataset.setlistId;
+  const setlist = id ? library.setlists.find(item => item.id === id) : { entries: [] };
+  const error = $('set-name-error');
+  if (!setlist) {
+    error.textContent = 'This setlist is no longer available.';
+    return;
+  }
+  error.textContent = '';
+  const cancel = $('cancel-set-name');
+  cancel.disabled = saveSetName.disabled = true;
+  await save({ ...setlist, name: setNameForm.elements.name.value }, () => {
+    if (!id) {
+      editingSetlist = false;
+      relinkId = null;
+    }
+    setNameDialog.close();
+  });
+  cancel.disabled = saveSetName.disabled = false;
+  if (setNameDialog.open) error.textContent = status.textContent;
 });
 
 update(async () => applySnapshot(await request()));

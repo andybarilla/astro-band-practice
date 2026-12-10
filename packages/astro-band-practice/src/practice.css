@@ -34,6 +34,17 @@ h1, p { margin: 0; }
 .library-search input[type="search"] { flex: 1 1 10rem; }
 #search-status { color: var(--muted); font-size: .88rem; }
 .set-edit { display: grid; gap: 8px; border-bottom: 1px solid var(--line); }
+.set-picker-row { display: flex; gap: 8px; }
+#set-picker { flex: 1; min-width: 0; }
+.set-summary, .dialog-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#set-name-dialog { width: min(400px, calc(100% - 32px)); padding: 20px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); color: inherit; }
+#set-name-dialog::backdrop { background: rgb(0 0 0 / .65); }
+#set-name-title { margin: 0 0 16px; font-size: 1.22rem; }
+#set-name-form { display: grid; gap: 8px; }
+#set-name-error { color: var(--accent); }
+#set-name-error:empty { margin-top: -8px; }
+.dialog-actions { justify-content: flex-end; margin-top: 8px; }
+.set-entry-actions { display: flex; gap: 7px; margin-inline-start: auto; }
 [hidden] { display: none !important; }
 form { display: flex; gap: 8px; }
 input, button, select { font: inherit; }
