@@ -27,6 +27,9 @@ h2 { font-size: 1.22rem; letter-spacing: -.025em; }
 .panel-head, .set-edit { padding: 16px; }
 .panel-head { display: grid; gap: 10px; border-bottom: 1px solid var(--line); }
 #breadcrumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--muted); overflow-wrap: anywhere; }
+.library-search { display: flex; flex-wrap: wrap; gap: 8px; }
+.library-search input[type="search"] { flex: 1 1 10rem; }
+#search-status { color: var(--muted); font-size: .88rem; }
 .set-edit { display: grid; gap: 8px; border-bottom: 1px solid var(--line); }
 [hidden] { display: none !important; }
 form { display: flex; gap: 8px; }

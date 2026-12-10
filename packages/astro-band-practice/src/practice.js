@@ -4,6 +4,10 @@ const audio = $('audio');
 const seek = $('seek');
 const status = $('status');
 const playbackStatus = $('play-status');
+const recordingSearch = $('recording-search');
+const searchScope = $('search-scope');
+const clearSearch = $('clear-search');
+const searchStatus = $('search-status');
 let library = { tracks: [], setlists: [], available: true };
 let tracks = new Map();
 let folder = '';
@@ -140,14 +144,32 @@ function renderLibrary() {
   });
 
   const list = $('library');
+  const query = recordingSearch.value.trim().toLowerCase();
+  const terms = query ? query.split(/\s+/) : [];
+  const searchAll = terms.length > 0 && searchScope.value === 'all';
   const folders = new Set();
   const files = [];
   for (const track of library.tracks) {
-    if (!track.present || !track.path.startsWith(folder)) continue;
-    const relative = track.path.slice(folder.length);
-    const slash = relative.indexOf('/');
-    if (slash === -1) files.push(track);
-    else folders.add(relative.slice(0, slash));
+    if (!track.present || (!searchAll && !track.path.startsWith(folder))) continue;
+    const path = searchAll ? track.path : track.path.slice(folder.length);
+    const slash = path.indexOf('/');
+    if (!searchAll && slash !== -1) {
+      folders.add(path.slice(0, slash));
+      continue;
+    }
+    if (query) {
+      const searchable = [track.title, track.artist, path].join(' ').toLowerCase();
+      if (!terms.every(term => searchable.includes(term))) continue;
+    }
+    files.push(track);
+  }
+  clearSearch.hidden = !recordingSearch.value;
+  searchStatus.hidden = !query;
+  if (query) {
+    const noMatches = searchAll ? 'No matching recordings.' : 'No matching recordings in this folder.';
+    searchStatus.textContent = files.length
+      ? files.length + (files.length === 1 ? ' matching recording' : ' matching recordings')
+      : noMatches;
   }
   list.replaceChildren();
   for (const name of [...folders].sort((left, right) => left.localeCompare(right))) {
@@ -157,7 +179,7 @@ function renderLibrary() {
     list.append(row);
   }
   for (const track of files) {
-    const row = trackRow(track, false, false);
+    const row = trackRow(track, false, searchAll);
     row.classList.toggle('active', current?.id === track.id);
     row.append(button('Play', () => {
       queue = null;
@@ -178,11 +200,21 @@ function renderLibrary() {
     }
     list.append(row);
   }
-  if (!folders.size && !files.length) list.append(empty('No recordings in this folder.'));
+  if (query && !searchAll && !files.length) {
+    const row = document.createElement('li');
+    row.append(button('Search all recordings', () => {
+      searchScope.value = 'all';
+      renderLibrary();
+      recordingSearch.focus();
+    }));
+    list.append(row);
+  }
+  if (!query && !folders.size && !files.length) list.append(empty('No recordings in this folder.'));
 }
 
 function browse(path) {
   folder = path;
+  searchScope.value = 'folder';
   renderLibrary();
 }
 
@@ -385,6 +417,13 @@ $('clear-loop').addEventListener('click', () => {
 $('refresh').addEventListener('click', () => update(async () => {
   applySnapshot(await request({ action: 'refresh' }));
 }, 'Library refreshed.'));
+recordingSearch.addEventListener('input', renderLibrary);
+searchScope.addEventListener('change', renderLibrary);
+clearSearch.addEventListener('click', () => {
+  recordingSearch.value = '';
+  renderLibrary();
+  recordingSearch.focus();
+});
 $('set-picker').addEventListener('change', event => {
   selectedId = event.target.value;
   relinkId = null;
