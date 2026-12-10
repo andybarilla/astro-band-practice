@@ -232,6 +232,17 @@ function renderSets() {
   picker.replaceChildren(...library.setlists.map(item => new Option(item.name, item.id)));
   picker.value = setlist.id;
   $('rename-set').elements.name.value = setlist.name;
+  let totalSeconds = 0;
+  let unknownDurations = 0;
+  for (const entry of setlist.entries) {
+    const duration = tracks.get(entry.trackId)?.duration;
+    if (Number.isFinite(duration)) totalSeconds += duration;
+    else unknownDurations++;
+  }
+  const total = unknownDurations === setlist.entries.length && unknownDurations ? '—' : clock(totalSeconds);
+  const qualifier = unknownDurations === 1 ? ' (1 unknown duration)'
+    : unknownDurations > 1 ? ` (${unknownDurations} unknown durations)` : '';
+  $('set-duration').textContent = `Total time: ${total}${qualifier}`;
   const note = $('relink-note');
   const missingSlot = setlist.entries.find(entry => entry.id === relinkId && !tracks.get(entry.trackId).present);
   relinkId = missingSlot?.id;
