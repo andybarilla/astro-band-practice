@@ -85,10 +85,18 @@ function save(setlist, afterSave) {
   }, 'Setlist saved.');
 }
 
-function button(text, action, { label, disabled = false } = {}) {
+function button(text, action, { label, icon, disabled = false } = {}) {
   const element = document.createElement('button');
   element.type = 'button';
-  element.textContent = text;
+  if (icon) {
+    const symbol = document.createElement('span');
+    symbol.className = 'button-icon';
+    symbol.setAttribute('aria-hidden', 'true');
+    symbol.textContent = icon;
+    element.append(symbol);
+  }
+  if (text) element.append(text);
+  else element.title = label;
   element.disabled = disabled;
   if (label) element.setAttribute('aria-label', label);
   element.addEventListener('click', action);
@@ -181,13 +189,13 @@ function renderLibrary() {
   for (const track of files) {
     const row = trackRow(track, false, searchAll);
     row.classList.toggle('active', current?.id === track.id);
-    row.append(button('Play', () => {
+    row.append(button('', () => {
       queue = null;
       playTrack(track);
-    }, { label: 'Play ' + track.title }));
+    }, { icon: '▶︎', label: 'Play ' + track.title }));
     const setlist = selected();
     if (setlist) {
-      row.append(button(relinkId ? 'Use this take' : 'Add', () => {
+      row.append(button(relinkId ? 'Use this take' : '', () => {
         const entries = [...setlist.entries];
         const slot = entries.findIndex(entry => entry.id === relinkId);
         if (slot >= 0) entries[slot] = { id: relinkId, trackId: track.id };
@@ -196,7 +204,7 @@ function renderLibrary() {
           trackId: track.id,
         });
         save({ ...setlist, entries });
-      }, { label: (relinkId ? 'Relink to ' : 'Add ') + track.title }));
+      }, { icon: relinkId ? '✓' : '+', label: (relinkId ? 'Relink to ' : 'Add ') + track.title }));
     }
     list.append(row);
   }
@@ -249,7 +257,7 @@ function renderSets() {
   note.hidden = !missingSlot;
   if (missingSlot) {
     note.replaceChildren('Choose a replacement for ' + tracks.get(missingSlot.trackId).title + ' in Recordings. ',
-      button('Cancel', () => { relinkId = null; render(); }));
+      button('Cancel', () => { relinkId = null; render(); }, { icon: '×' }));
   }
   if (!setlist.entries.length) list.append(empty('Add recordings from the library.'));
   setlist.entries.forEach((entry, index) => {
@@ -261,17 +269,17 @@ function renderSets() {
     number.textContent = (index + 1) + '.';
     row.prepend(number);
     if (track.present) {
-      row.append(button('Play', () => {
+      row.append(button('', () => {
         queue = setlist;
         position = index;
         playSlot();
-      }, { label: 'Play from ' + label }));
+      }, { icon: '▶︎', label: 'Play from ' + label }));
     } else {
       row.append(button('Relink', () => {
         relinkId = entry.id;
         render();
         if (matchMedia('(max-width: 820px)').matches) $('library-title').scrollIntoView();
-      }, { label: 'Relink ' + label }));
+      }, { icon: '↔', label: 'Relink ' + label }));
     }
     function move(offset) {
       const entries = [...setlist.entries];
@@ -281,8 +289,8 @@ function renderSets() {
     row.append(
       button('↑', () => move(-1), { label: 'Move ' + label + ' up', disabled: index === 0 }),
       button('↓', () => move(1), { label: 'Move ' + label + ' down', disabled: index === setlist.entries.length - 1 }),
-      button('Remove', () => save({ ...setlist, entries: setlist.entries.filter(slot => slot.id !== entry.id) }),
-        { label: 'Remove ' + label }),
+      button('', () => save({ ...setlist, entries: setlist.entries.filter(slot => slot.id !== entry.id) }),
+        { icon: '×', label: 'Remove ' + label }),
     );
     list.append(row);
   });
@@ -336,8 +344,11 @@ function paintTransport() {
   seek.max = ready ? total : 0;
   seek.value = audio.currentTime;
   seek.disabled = !ready;
-  $('toggle').disabled = !current;
-  $('toggle').textContent = audio.paused ? 'Play' : 'Pause';
+  const toggle = $('toggle');
+  toggle.disabled = !current;
+  toggle.firstElementChild.textContent = audio.paused ? '▶︎' : '⏸︎';
+  toggle.title = audio.paused ? 'Play' : 'Pause';
+  toggle.setAttribute('aria-label', toggle.title);
   $('repeat').disabled = !current;
   $('repeat').setAttribute('aria-pressed', String(repeat));
   $('mark-a').disabled = !ready;

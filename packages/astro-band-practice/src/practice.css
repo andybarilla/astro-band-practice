@@ -39,6 +39,8 @@ input:not([type="range"]), select { border-radius: 6px; background: #151716; }
 input:not([type="range"]) { flex: 1; min-width: 0; }
 input::placeholder { color: var(--muted); opacity: 1; }
 button { min-width: 44px; border-radius: 999px; background: #393e37; cursor: pointer; font-size: .88rem; font-weight: 650; }
+.button-icon { margin-inline-end: .35em; }
+button[title] .button-icon { margin-inline-end: 0; font-size: 1.1rem; line-height: 1; }
 button:hover:not(:disabled) { border-color: var(--accent); background: #454b42; }
 button:disabled { cursor: default; opacity: .48; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

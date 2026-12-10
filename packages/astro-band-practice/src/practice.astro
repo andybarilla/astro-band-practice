@@ -14,7 +14,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
   <main data-base={base + '/practice'}>
     <header class="masthead">
       <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><h1>Band Practice</h1></div>
-      <button id="refresh" type="button">Refresh library</button>
+      <button id="refresh" type="button"><span class="button-icon" aria-hidden="true">↻</span>Refresh library</button>
     </header>
     <p id="status" role="status"></p>
     <div class="workspace">
@@ -28,7 +28,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
               <option value="folder">This folder</option>
               <option value="all">All recordings</option>
             </select>
-            <button id="clear-search" type="button" aria-label="Clear search" hidden>Clear</button>
+            <button id="clear-search" type="button" aria-label="Clear search" hidden><span class="button-icon" aria-hidden="true">×</span>Clear</button>
           </div>
           <p id="search-status" role="status" hidden></p>
         </div>
@@ -39,7 +39,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
           <h2 id="sets-title">Setlists</h2>
           <form id="create-set">
             <input name="name" aria-label="New setlist name" placeholder="New setlist name" maxlength="100" required />
-            <button>Create</button>
+            <button aria-label="Create setlist" title="Create setlist"><span class="button-icon" aria-hidden="true">+</span></button>
           </form>
         </div>
         <div class="set-edit" hidden>
@@ -47,7 +47,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
           <select id="set-picker"></select>
           <form id="rename-set">
             <input name="name" aria-label="Setlist name" maxlength="100" required />
-            <button>Rename</button>
+            <button aria-label="Rename" title="Rename"><span class="button-icon" aria-hidden="true">✎</span></button>
           </form>
           <p id="set-duration"></p>
           <p id="relink-note" hidden></p>
@@ -71,11 +71,11 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
           <span id="duration">0:00</span>
         </div>
         <div class="transport-buttons">
-          <button id="toggle" class="primary" disabled>Play</button>
-          <button id="repeat" aria-pressed="false" disabled>Repeat track</button>
+          <button id="toggle" class="primary" aria-label="Play" title="Play" disabled><span class="button-icon" aria-hidden="true">▶︎</span></button>
+          <button id="repeat" aria-label="Repeat track" title="Repeat track" aria-pressed="false" disabled><span class="button-icon" aria-hidden="true">↻</span></button>
           <button id="mark-a" disabled>Set A</button>
           <button id="mark-b" disabled>Set B</button>
-          <button id="clear-loop" disabled>Clear A–B</button>
+          <button id="clear-loop" disabled><span class="button-icon" aria-hidden="true">×</span>Clear A–B</button>
         </div>
       </div>
       <audio id="audio" preload="metadata" playsinline></audio>
