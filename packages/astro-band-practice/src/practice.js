@@ -1,0 +1,403 @@
+const $ = id => document.getElementById(id);
+const base = document.querySelector('main').dataset.base;
+const audio = $('audio');
+const seek = $('seek');
+const status = $('status');
+const playbackStatus = $('play-status');
+let library = { tracks: [], setlists: [], available: true };
+let tracks = new Map();
+let folder = '';
+let selectedId;
+let relinkId;
+let busy = false;
+let current;
+let queue;
+let position = 0;
+let repeat = false;
+let a = null;
+let b = null;
+let frame = 0;
+let playbackRequest = 0;
+
+function clock(seconds) {
+  if (!Number.isFinite(seconds)) return '—';
+  const whole = Math.floor(seconds);
+  return Math.floor(whole / 60) + ':' + String(whole % 60).padStart(2, '0');
+}
+
+async function request(body) {
+  const response = await fetch(base + '/api', body && {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const result = await response.json();
+  if (!response.ok) throw Object.assign(new Error(result.error), { status: response.status });
+  return result;
+}
+
+function applySnapshot(snapshot) {
+  library = snapshot;
+  tracks = new Map(library.tracks.map(track => [track.id, track]));
+  if (!selected()) selectedId = library.setlists[0]?.id;
+}
+
+async function update(action, success = '') {
+  if (busy) return;
+  busy = true;
+  $('refresh').disabled = true;
+  status.textContent = '';
+  try {
+    await action();
+    status.textContent = library.available ? success : 'Music folder unavailable. Saved catalog and setlists are intact.';
+  } catch (error) {
+    status.textContent = error.message;
+    if (error.status === 409) {
+      try {
+        applySnapshot(await request());
+      } catch {
+        status.textContent = 'This setlist changed on another device. Use Refresh library to reload it.';
+      }
+    }
+  } finally {
+    busy = false;
+    $('refresh').disabled = false;
+    render();
+  }
+}
+
+function selected() {
+  return library.setlists.find(list => list.id === selectedId);
+}
+
+function save(setlist, afterSave) {
+  return update(async () => {
+    const saved = await request({ action: 'save', setlist });
+    const index = library.setlists.findIndex(list => list.id === saved.id);
+    if (index === -1) library.setlists.push(saved);
+    else library.setlists[index] = saved;
+    selectedId = saved.id;
+    afterSave?.();
+  }, 'Setlist saved.');
+}
+
+function button(text, action, { label, disabled = false } = {}) {
+  const element = document.createElement('button');
+  element.type = 'button';
+  element.textContent = text;
+  element.disabled = disabled;
+  if (label) element.setAttribute('aria-label', label);
+  element.addEventListener('click', action);
+  return element;
+}
+
+function empty(text) {
+  const row = document.createElement('li');
+  row.className = 'empty';
+  row.textContent = text;
+  return row;
+}
+
+function folderName(path) {
+  return path.includes('/') ? path.slice(0, path.lastIndexOf('/')).replaceAll('/', ' / ') : 'Music';
+}
+
+function trackDetails(track) {
+  return [track.artist, folderName(track.path), clock(track.duration)].filter(Boolean).join(' · ');
+}
+
+function trackRow(track, missing = false, pathVisible = true) {
+  const row = document.createElement('li');
+  const details = document.createElement('div');
+  details.className = 'track-text';
+  const title = document.createElement('strong');
+  title.textContent = track.title;
+  const context = document.createElement('small');
+  const take = track.path.split('/').at(-1);
+  const description = pathVisible ? trackDetails(track) : [track.artist, clock(track.duration)].filter(Boolean).join(' · ');
+  context.textContent = [missing && 'Missing', take !== track.title && take, description].filter(Boolean).join(' · ');
+  details.append(title, context);
+  row.append(details);
+  return row;
+}
+
+function renderLibrary() {
+  const crumbs = $('breadcrumbs');
+  crumbs.replaceChildren();
+  const parts = folder ? folder.slice(0, -1).split('/') : [];
+  const names = ['Music', ...parts];
+  names.forEach((name, index) => {
+    if (index) crumbs.append(' / ');
+    if (index === names.length - 1) {
+      const label = document.createElement('span');
+      label.setAttribute('aria-current', 'location');
+      label.textContent = name;
+      crumbs.append(label);
+    } else {
+      const path = parts.slice(0, index).join('/');
+      crumbs.append(button(name, () => browse(path ? path + '/' : '')));
+    }
+  });
+
+  const list = $('library');
+  const folders = new Set();
+  const files = [];
+  for (const track of library.tracks) {
+    if (!track.present || !track.path.startsWith(folder)) continue;
+    const relative = track.path.slice(folder.length);
+    const slash = relative.indexOf('/');
+    if (slash === -1) files.push(track);
+    else folders.add(relative.slice(0, slash));
+  }
+  list.replaceChildren();
+  for (const name of [...folders].sort((left, right) => left.localeCompare(right))) {
+    const row = document.createElement('li');
+    row.className = 'folder';
+    row.append(button(name + ' /', () => browse(folder + name + '/')));
+    list.append(row);
+  }
+  for (const track of files) {
+    const row = trackRow(track, false, false);
+    row.classList.toggle('active', current?.id === track.id);
+    row.append(button('Play', () => {
+      queue = null;
+      playTrack(track);
+    }, { label: 'Play ' + track.title }));
+    const setlist = selected();
+    if (setlist) {
+      row.append(button(relinkId ? 'Use this take' : 'Add', () => {
+        const entries = [...setlist.entries];
+        const slot = entries.findIndex(entry => entry.id === relinkId);
+        if (slot >= 0) entries[slot] = { id: relinkId, trackId: track.id };
+        else entries.push({
+          id: btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16)))),
+          trackId: track.id,
+        });
+        save({ ...setlist, entries });
+      }, { label: (relinkId ? 'Relink to ' : 'Add ') + track.title }));
+    }
+    list.append(row);
+  }
+  if (!folders.size && !files.length) list.append(empty('No recordings in this folder.'));
+}
+
+function browse(path) {
+  folder = path;
+  renderLibrary();
+}
+
+function renderSets() {
+  const setlist = selected();
+  const edit = document.querySelector('.set-edit');
+  edit.hidden = !setlist;
+  const list = $('entries');
+  list.replaceChildren();
+  if (!setlist) {
+    list.append(empty('Create a setlist to add recordings.'));
+    return;
+  }
+  const picker = $('set-picker');
+  picker.replaceChildren(...library.setlists.map(item => new Option(item.name, item.id)));
+  picker.value = setlist.id;
+  $('rename-set').elements.name.value = setlist.name;
+  const note = $('relink-note');
+  const missingSlot = setlist.entries.find(entry => entry.id === relinkId && !tracks.get(entry.trackId).present);
+  relinkId = missingSlot?.id;
+  note.hidden = !missingSlot;
+  if (missingSlot) {
+    note.replaceChildren('Choose a replacement for ' + tracks.get(missingSlot.trackId).title + ' in Recordings. ',
+      button('Cancel', () => { relinkId = null; render(); }));
+  }
+  if (!setlist.entries.length) list.append(empty('Add recordings from the library.'));
+  setlist.entries.forEach((entry, index) => {
+    const track = tracks.get(entry.trackId);
+    const row = trackRow(track, !track.present);
+    row.classList.toggle('active', queue?.entries[position]?.id === entry.id && queue.id === setlist.id);
+    const label = 'slot ' + (index + 1);
+    const number = document.createElement('span');
+    number.textContent = (index + 1) + '.';
+    row.prepend(number);
+    if (track.present) {
+      row.append(button('Play', () => {
+        queue = setlist;
+        position = index;
+        playSlot();
+      }, { label: 'Play from ' + label }));
+    } else {
+      row.append(button('Relink', () => {
+        relinkId = entry.id;
+        render();
+        if (matchMedia('(max-width: 820px)').matches) $('library-title').scrollIntoView();
+      }, { label: 'Relink ' + label }));
+    }
+    function move(offset) {
+      const entries = [...setlist.entries];
+      [entries[index], entries[index + offset]] = [entries[index + offset], entries[index]];
+      save({ ...setlist, entries });
+    }
+    row.append(
+      button('↑', () => move(-1), { label: 'Move ' + label + ' up', disabled: index === 0 }),
+      button('↓', () => move(1), { label: 'Move ' + label + ' down', disabled: index === setlist.entries.length - 1 }),
+      button('Remove', () => save({ ...setlist, entries: setlist.entries.filter(slot => slot.id !== entry.id) }),
+        { label: 'Remove ' + label }),
+    );
+    list.append(row);
+  });
+}
+
+function render() {
+  renderSets();
+  renderLibrary();
+}
+
+// Retain the same media element across tracks so a user-started set can advance.
+function play() {
+  const attempt = ++playbackRequest;
+  playbackStatus.textContent = '';
+  audio.play().catch(error => {
+    if (attempt === playbackRequest && error.name !== 'AbortError') {
+      playbackStatus.textContent = 'Playback could not start. Tap Play to retry.';
+    }
+  });
+}
+
+function playTrack(track) {
+  current = track;
+  a = b = null;
+  audio.src = base + '/audio/' + encodeURIComponent(track.id);
+  $('now-title').textContent = track.title;
+  $('now-detail').textContent = [trackDetails(track), queue && queue.name + ' · ' + (position + 1) + '/' + queue.entries.length]
+    .filter(Boolean).join(' · ');
+  paintTransport();
+  play();
+  render();
+}
+
+function playSlot() {
+  const track = tracks.get(queue.entries[position].trackId);
+  if (!track?.present) {
+    audio.pause();
+    queue = null;
+    playbackStatus.textContent = 'Set stopped at a missing recording. Relink it to resume.';
+    render();
+    return;
+  }
+  playTrack(track);
+}
+
+function paintTransport() {
+  const total = Number.isFinite(audio.duration) ? audio.duration : current?.duration;
+  const ready = audio.readyState >= 1 && Number.isFinite(total) && total > 0;
+  $('elapsed').textContent = clock(audio.currentTime);
+  $('duration').textContent = current ? clock(total) : '0:00';
+  seek.max = ready ? total : 0;
+  seek.value = audio.currentTime;
+  seek.disabled = !ready;
+  $('toggle').disabled = !current;
+  $('toggle').textContent = audio.paused ? 'Play' : 'Pause';
+  $('repeat').disabled = !current;
+  $('repeat').setAttribute('aria-pressed', String(repeat));
+  $('mark-a').disabled = !ready;
+  $('mark-b').disabled = !ready || a === null;
+  $('clear-loop').disabled = a === null;
+  $('mark-a').textContent = a === null ? 'Set A' : 'A ' + clock(a);
+  $('mark-b').textContent = b === null ? 'Set B' : 'B ' + clock(b);
+  audio.loop = repeat && b === null;
+}
+
+function checkLoop() {
+  if (!audio.paused && !audio.seeking && b !== null && audio.currentTime >= b) {
+    audio.currentTime = a;
+  }
+}
+
+function tick() {
+  checkLoop();
+  frame = requestAnimationFrame(tick);
+}
+
+audio.addEventListener('playing', () => {
+  if (!frame) frame = requestAnimationFrame(tick);
+});
+audio.addEventListener('pause', () => {
+  cancelAnimationFrame(frame);
+  frame = 0;
+  paintTransport();
+});
+audio.addEventListener('timeupdate', () => {
+  checkLoop();
+  paintTransport();
+});
+for (const event of ['loadedmetadata', 'durationchange', 'play', 'seeked', 'emptied']) {
+  audio.addEventListener(event, paintTransport);
+}
+audio.addEventListener('error', () => {
+  if (current) playbackStatus.textContent = 'This recording could not be played. Refresh the library or check the audio format.';
+});
+audio.addEventListener('ended', () => {
+  cancelAnimationFrame(frame);
+  frame = 0;
+  if (b !== null || repeat) {
+    audio.currentTime = b !== null ? a : 0;
+    play();
+  } else if (queue && position + 1 < queue.entries.length) {
+    position++;
+    playSlot();
+  } else if (queue) {
+    queue = null;
+    playbackStatus.textContent = 'Set complete.';
+    render();
+  }
+  paintTransport();
+});
+
+seek.addEventListener('input', () => {
+  const seconds = Number(seek.value);
+  audio.currentTime = b !== null && (seconds < a || seconds >= b) ? a : seconds;
+  paintTransport();
+});
+$('toggle').addEventListener('click', () => audio.paused ? play() : audio.pause());
+$('repeat').addEventListener('click', () => {
+  repeat = !repeat;
+  paintTransport();
+});
+$('mark-a').addEventListener('click', () => {
+  a = audio.currentTime;
+  b = null;
+  playbackStatus.textContent = '';
+  paintTransport();
+});
+$('mark-b').addEventListener('click', () => {
+  if (a === null || audio.currentTime - a < 0.1) {
+    playbackStatus.textContent = 'Set B at least 0.1 seconds after A.';
+    return;
+  }
+  b = audio.currentTime;
+  audio.currentTime = a;
+  playbackStatus.textContent = '';
+  paintTransport();
+});
+$('clear-loop').addEventListener('click', () => {
+  a = b = null;
+  playbackStatus.textContent = '';
+  paintTransport();
+});
+$('refresh').addEventListener('click', () => update(async () => {
+  applySnapshot(await request({ action: 'refresh' }));
+}, 'Library refreshed.'));
+$('set-picker').addEventListener('change', event => {
+  selectedId = event.target.value;
+  relinkId = null;
+  render();
+});
+$('create-set').addEventListener('submit', event => {
+  event.preventDefault();
+  const input = event.currentTarget.elements.name;
+  save({ name: input.value, entries: [] }, () => { input.value = ''; });
+});
+$('rename-set').addEventListener('submit', event => {
+  event.preventDefault();
+  save({ ...selected(), name: event.currentTarget.elements.name.value });
+});
+
+update(async () => applySnapshot(await request()));

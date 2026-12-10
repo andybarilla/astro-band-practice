@@ -1,0 +1,12 @@
+{
+  "name": "astro-band-practice",
+  "version": "0.1.0",
+  "description": "Folder-based band rehearsal and shared setlists for Astro",
+  "type": "module",
+  "license": "MIT",
+  "engines": {"node": ">=24"},
+  "exports": {".": "./index.js", "./start": "./src/start.js"},
+  "files": ["index.js", "src"],
+  "peerDependencies": {"astro": "^7.5.0"},
+  "dependencies": {"music-metadata": "^11.0.0"}
+}

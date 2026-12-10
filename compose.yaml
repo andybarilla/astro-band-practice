@@ -1,0 +1,21 @@
+services:
+  practice:
+    build: .
+    ports:
+      - "${PRACTICE_PORT:-4321}:4321"
+    environment:
+      HOST: 0.0.0.0
+      PORT: "4321"
+      BAND_PRACTICE_MUSIC_DIR: /music
+      BAND_PRACTICE_DATA_DIR: /data
+      BAND_PRACTICE_MOUNT_MARKER: "${BAND_PRACTICE_MOUNT_MARKER:-}"
+    volumes:
+      - type: bind
+        source: "${MUSIC_DIR:?Set MUSIC_DIR to your recordings directory}"
+        target: /music
+        read_only: true
+        bind:
+          create_host_path: false
+      - practice-data:/data
+volumes:
+  practice-data:

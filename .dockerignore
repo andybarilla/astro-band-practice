@@ -1,0 +1,12 @@
+**
+!package.json
+!package-lock.json
+!example/
+!example/package.json
+!example/astro.config.mjs
+!packages/
+!packages/astro-band-practice/
+!packages/astro-band-practice/package.json
+!packages/astro-band-practice/index.js
+!packages/astro-band-practice/src/
+!packages/astro-band-practice/src/**

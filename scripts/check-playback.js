@@ -1,0 +1,62 @@
+// Run with BetterWright against the example on port 4389.
+// The generated fixtures and exact invocation are in README.md.
+const recording = name => page.getByRole('button', { name, exact: true });
+const click = name => recording(name).click();
+const playback = page.getByRole('complementary', { name: 'Playback' });
+const transport = name => playback.getByRole('button', { name, exact: true });
+const seekTo = seconds => page.getByRole('slider', { name: 'Seek' }).evaluate((slider, value) => {
+  slider.value = value;
+  slider.dispatchEvent(new Event('input', { bubbles: true }));
+}, seconds);
+
+await page.goto('http://127.0.0.1:4389/practice');
+await click('Refresh library');
+await page.getByText('Library refreshed.', { exact: true }).waitFor();
+await click('Demos /');
+await page.getByText(/House Band/).waitFor();
+await page.getByText('new-take.wav', { exact: true }).waitFor();
+await page.getByRole('textbox', { name: 'New setlist name' }).fill('Thursday rehearsal');
+await click('Create');
+await page.getByText('Add recordings from the library.', { exact: true }).waitFor();
+await click('Add Paper Lanterns');
+await recording('Play from slot 1').waitFor();
+await click('Music');
+await click('Rehearsals /');
+await click('Week1 /');
+await click('Add take-2.wav');
+await recording('Play from slot 2').waitFor();
+await click('Move slot 2 up');
+const entries = page.getByRole('region', { name: 'Setlists' }).getByRole('listitem');
+await entries.first().getByText('take-2.wav', { exact: true }).waitFor();
+await click('Add take-2.wav');
+await click('Play from slot 2');
+await transport('Pause').waitFor();
+await click('Music');
+await click('Rehearsals /');
+await click('Week1 /');
+await transport('Pause').waitFor();
+await page.waitForFunction(() => !document.querySelector('#seek').disabled);
+await seekTo(55);
+await page.waitForFunction(() => document.querySelector('audio').currentTime >= 55);
+await transport('Set A').click();
+await page.waitForFunction(() => document.querySelector('audio').currentTime >= 56.5);
+await transport('Set B').click();
+await page.waitForFunction(() => document.querySelector('audio').currentTime < 55.8);
+await page.waitForFunction(() => document.querySelector('audio').currentTime > 56);
+await page.waitForFunction(() => document.querySelector('audio').currentTime < 55.8);
+await transport('Clear A–B').click();
+await transport('Repeat track').click();
+await seekTo(69.7);
+await page.waitForFunction(() => {
+  const audio = document.querySelector('audio');
+  return !audio.paused && audio.currentTime < 2 && document.querySelector('#now-title').textContent === 'Paper Lanterns';
+});
+await transport('Repeat track').click();
+await seekTo(69.7);
+await page.locator('#now-title').getByText('take-2.wav', { exact: true }).waitFor();
+await page.waitForFunction(() => document.querySelector('audio').duration === 75);
+await seekTo(74.7);
+await page.getByText('Set complete.', { exact: true }).waitFor();
+await transport('Play').waitFor();
+await playback.scrollIntoViewIfNeeded();
+return await screenshot({kind: 'proof'});

@@ -1,0 +1,15 @@
+{
+  "name": "example",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev --host",
+    "build": "astro build",
+    "start": "node --import astro-band-practice/start ./dist/server/entry.mjs"
+  },
+  "dependencies": {
+    "@astrojs/node": "^11.2.0",
+    "astro": "^7.5.0",
+    "astro-band-practice": "0.1.0"
+  }
+}

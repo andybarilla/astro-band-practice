@@ -1,0 +1,7 @@
+{
+  "name": "astro-band-practice-workspace",
+  "private": true,
+  "workspaces": ["packages/*", "example"],
+  "engines": {"node": ">=24"},
+  "scripts": {"build": "npm run build -w example", "start": "npm run start -w example", "dev": "npm run dev -w example"}
+}

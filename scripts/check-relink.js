@@ -1,0 +1,21 @@
+// Run in a separate BetterWright profile after restarting and moving lantern.mp3.
+const click = name => page.getByRole('button', { name, exact: true }).click();
+await page.goto('http://127.0.0.1:4389/practice');
+await click('Refresh library');
+await page.getByText('Library refreshed.', { exact: true }).waitFor();
+const entries = page.getByRole('region', { name: 'Setlists' }).getByRole('listitem');
+if (await entries.count() !== 3) throw new Error('Expected three persisted slots');
+await entries.nth(0).getByText('take-2.wav', { exact: true }).waitFor();
+await entries.nth(1).getByText('Paper Lanterns', { exact: true }).waitFor();
+await entries.nth(1).getByText(/Missing/).waitFor();
+await entries.nth(2).getByText('take-2.wav', { exact: true }).waitFor();
+await click('Relink slot 2');
+await click('Rehearsals /');
+await click('Relink to Paper Lanterns');
+await page.getByText('Setlist saved.', { exact: true }).waitFor();
+if (await entries.count() !== 3) throw new Error('Relink changed the slot count');
+await entries.nth(1).getByText(/Rehearsals/).waitFor();
+await click('Play from slot 2');
+await page.getByRole('complementary', { name: 'Playback' }).getByRole('button', { name: 'Pause', exact: true }).waitFor();
+await entries.nth(1).scrollIntoViewIfNeeded();
+return await screenshot({kind: 'proof'});
