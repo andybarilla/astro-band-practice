@@ -18,6 +18,30 @@ The server scans before startup completes, checks for changes on library loads w
 
 For mounts that expose an empty fallback directory when disconnected, create a sentinel such as `.mounted` in the real music folder and set `BAND_PRACTICE_MOUNT_MARKER=.mounted` in the startup environment. A failed scan, including a missing marker, preserves the previous catalog. Browser codec support varies. MP3, AAC in M4A, and PCM WAV are practical choices for iPad.
 
+## Run alongside the Tinkers Damn site
+
+Keep the public Astro site and its GitHub Actions deploy unchanged. On the site's VPS, run the practice app from a checkout outside `/var/www/tinkersdamnband.com`, using the existing Dropbox-backed `mp3s` folder as the read-only music source. The `setlists` folder of PDFs is not used; practice setlists live in SQLite in the `practice-data` volume.
+
+```sh
+MUSIC_DIR=/var/www/tinkersdamnband.com/mp3s \
+PRACTICE_BIND_HOST=127.0.0.1 \
+PRACTICE_PORT=44321 \
+docker compose up --build -d
+```
+
+Verify that `mp3s` exists on the VPS and is readable by the container. If it is a symlink, use the resolved directory as `MUSIC_DIR` and confirm that's the copy Dropbox updates. If the source is a mount that can disappear, use the mount marker described above. Don't run `docker compose down -v` unless you intend to remove the saved practice setlists.
+
+Add these two lines inside the existing `tinkersdamnband.com, www.tinkersdamnband.com` block in `/etc/caddy/Caddyfile`. Leave its `root` and `file_server` directives in place. The matcher covers the page, API, audio, and client assets without rewriting their paths.
+
+```caddyfile
+@practice path /practice /practice/*
+reverse_proxy @practice 127.0.0.1:44321
+```
+
+An administrator should validate the Caddyfile (`caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile`) before reloading Caddy (`systemctl reload caddy`).
+
+With no login, anyone can browse and stream the library and edit practice setlists. Leaving the route out of the navigation does not make it private. After enabling the proxy, verify that the home page still loads, `/practice/api` lists the expected library, and a byte-range request to a `/practice/audio/…` URL returns `206 Partial Content`. Then play and scrub a recording and save a test setlist from the public URL.
+
 ## Add it to an Astro site
 
 Requires Node 24 or newer, Astro 7.5+, and the official Node adapter. Build the installable package from this checkout, then install the tarball and the adapter in your Astro site.

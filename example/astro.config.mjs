@@ -4,6 +4,7 @@ import bandPractice from 'astro-band-practice';
 
 export default defineConfig({
   output: 'server',
+  build: { assets: 'practice/_assets' },
   adapter: node({ mode: 'standalone' }),
   integrations: [bandPractice()],
 });

@@ -1,8 +1,9 @@
 services:
   practice:
     build: .
+    restart: unless-stopped
     ports:
-      - "${PRACTICE_PORT:-4321}:4321"
+      - "${PRACTICE_BIND_HOST:-0.0.0.0}:${PRACTICE_PORT:-4321}:4321"
     environment:
       HOST: 0.0.0.0
       PORT: "4321"
